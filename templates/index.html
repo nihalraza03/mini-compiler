@@ -17,6 +17,10 @@
         table { width: 100%; border-collapse: collapse; }
         th, td { border: 1px solid #c9d5d3; padding: 6px 10px; text-align: left; }
         th { background: #d9ebe8; }
+        td { font-family: monospace; font-size: 14px; }
+        .scroll { overflow-x: auto; }
+        .accept { background: #dcf2dc; font-weight: bold; }
+        pre { background: #16302e; color: #e8f5f3; padding: 12px; border-radius: 4px; overflow-x: auto; }
         .ok  { background: #dcf2dc; border: 1px solid #7fbf7f; color: #145214; padding: 12px; }
         .bad { background: #fbe0e0; border: 1px solid #e08585; color: #8a1111; padding: 12px; }
     </style>
@@ -29,7 +33,9 @@
     <section>
         <form method="POST">
             <p><b>Write your source code:</b></p>
-            <textarea name="code" rows="3" placeholder="int total = price + 100;">{{ code }}</textarea>
+            <textarea name="code" rows="3" maxlength="500" placeholder="int total = price + 100;">{{ code }}</textarea>
+            <p><label><input type="checkbox" name="optimize" {% if optimize %}checked{% endif %}>
+                Optimize (constant folding)</label></p>
             <button type="submit">Compile</button>
         </form>
     </section>
@@ -70,6 +76,66 @@
         <h2>Phase 3: Syntax Analysis</h2>
         <div class="{{ 'ok' if verdict[0] else 'bad' }}">{{ verdict[1] }}</div>
     </section>
+
+    <section>
+        <h2>Phase 4: FIRST and FOLLOW Sets</h2>
+        <table>
+            <tr><th>Non-terminal</th><th>FIRST</th><th>FOLLOW</th></tr>
+            {% for nt, first, follow in sets %}
+            <tr><td>{{ nt }}</td><td>{ {{ first }} }</td><td>{ {{ follow }} }</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section class="scroll">
+        <h2>Phase 5: LL(1) Parsing Table</h2>
+        <table>
+            <tr><th></th>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr>
+            {% for nt, cells in table %}
+            <tr><th>{{ nt }}</th>{% for cell in cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+            {% endfor %}
+        </table>
+
+        {% if ll1_rows %}
+        <h2 style="margin-top: 20px;">Table-driven parse of your input</h2>
+        <table>
+            <tr><th>Step</th><th>Stack (top left)</th><th>Remaining Input</th><th>Action</th></tr>
+            {% for step, stack, remaining, action in ll1_rows %}
+            <tr><td>{{ step }}</td><td>{{ stack }}</td><td>{{ remaining }}</td>
+                <td class="{{ 'accept' if action == 'ACCEPT' }}">{{ action }}</td></tr>
+            {% endfor %}
+        </table>
+        {% endif %}
+    </section>
+
+    {% if verdict[0] %}
+    <section class="scroll">
+        <h2>Phase 6: Shift-Reduce Parse of the Expression</h2>
+        <p>Grammar: E → E op T | T &nbsp;&nbsp; T → id | int-lit | float-lit</p>
+        <table>
+            <tr><th>Step</th><th>Stack</th><th>Remaining Input</th><th>Action</th></tr>
+            {% for step, stack, remaining, action in sr_rows %}
+            <tr><td>{{ step }}</td><td>{{ stack }}</td><td>{{ remaining }}</td>
+                <td class="{{ 'accept' if action == 'ACCEPT' }}">{{ action }}</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section>
+        <h2>Phase 7: Three-Address Code</h2>
+        {% if optimized %}<p><b>Before optimization</b></p>{% endif %}
+        <pre>{{ tac | join('\n') }}</pre>
+        {% if optimized %}
+        <p><b>After constant folding</b></p>
+        <pre>{{ optimized | join('\n') }}</pre>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Phase 8: Target Code (Pseudo-Assembly)</h2>
+        <pre>{{ target | join('\n') }}</pre>
+    </section>
+    {% endif %}
     {% endif %}
 </main>
 </body>
